@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LLM Prompt Token Counter & Multi-Model API Cost Estimator (EN / PT / ES)</title>
+  <meta name="description" content="Free offline-capable LLM token counter, context-window visualizer, and monthly API cost calculator comparing Claude, Gemini, GPT, DeepSeek, Llama, and Qwen with prompt caching." />
+  <style>
+    :root {
+      --bg: #f8fafc; --surface: #ffffff; --ink: #0f172a; --muted: #475569;
+      --line: #e2e8f0; --accent: #059669; --accent-soft: #ecfdf5; --warn: #b45309; --bad: #b91c1c;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--ink); line-height: 1.5; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 26px 20px 64px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; border-bottom: 2px solid var(--ink); padding-bottom: 16px; margin-bottom: 22px; }
+    h1 { margin: 0 0 6px; font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: -0.025em; }
+    header p { margin: 0; color: var(--muted); max-width: 66ch; font-size: 0.94rem; }
+    .lang-bar { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+    .lang-bar button { border: 0; background: transparent; padding: 8px 12px; font: 700 0.82rem var(--mono); cursor: pointer; color: var(--muted); }
+    .lang-bar button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+    .grid { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr); gap: 20px; align-items: start; }
+    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+    .card h2 { margin: 0 0 12px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 12px; }
+    textarea { width: 100%; min-height: 92px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: 400 0.88rem/1.45 var(--mono); color: var(--ink); resize: vertical; }
+    .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 520px) { .fields { grid-template-columns: 1fr 1fr; } }
+    input[type="number"] { width: 100%; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; font: 600 0.9rem var(--mono); color: var(--ink); }
+    .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+    @media (max-width: 520px) { .kpis { grid-template-columns: 1fr; } }
+    .kpi { border: 1px solid var(--line); border-radius: 9px; padding: 12px; background: var(--bg); }
+    .kpi.best { background: var(--accent-soft); border-color: #a7f3d0; }
+    .kpi small { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+    .kpi strong { display: block; font: 700 1.35rem var(--mono); margin-top: 2px; }
+    .kpi span { font-size: 0.78rem; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { font-size: 0.72rem; text-transform: uppercase; color: var(--muted); }
+    td.num { text-align: right; font-family: var(--mono); }
+    .bar-bg { width: 84px; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .bar-fg { height: 100%; background: var(--accent); }
+    .bar-fg.over { background: var(--bad); }
+    tr.best { background: var(--accent-soft); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 13px; border-radius: 8px; font: 600 0.84rem var(--sans); cursor: pointer; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    footer { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 0.86rem; color: var(--muted); }
+    footer a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="t-title">LLM Token Counter &amp; API Cost Estimator</h1>
+        <p id="t-sub">Paste your system &amp; user prompts to count tokens locally, visualize context window usage, and compare monthly API spend with prompt caching across 10 major LLMs.</p>
+      </div>
+      <div class="lang-bar" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="pt" aria-pressed="false">PT</button>
+        <button type="button" data-lang="es" aria-pressed="false">ES</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2 id="t-in">Prompt &amp; Traffic Inputs</h2>
+        <label>System Prompt / Cached Context (<span id="sys-tok">0</span> tokens)
+          <textarea id="systemPrompt">You are a senior operations analyst. Always respond in structured JSON with fields: summary, risks (array), and next_actions (array). Cite exact numbers from the provided document and never invent metrics.</textarea>
+        </label>
+        <label>User Prompt / Document (<span id="usr-tok">0</span> tokens)
+          <textarea id="userPrompt">Analyze Q4 order fulfillment delays across our 3 regional hubs and propose 3 concrete staffing changes that reduce late deliveries below 2%.</textarea>
+        </label>
+        <div class="fields">
+          <label>Extra Context Tokens<input id="extraTokens" type="number" min="0" step="500" value="2500" /></label>
+          <label>Output Tokens / Req<input id="outputTokens" type="number" min="10" step="50" value="600" /></label>
+          <label>Requests / Day<input id="requestsPerDay" type="number" min="1" step="50" value="1000" /></label>
+          <label>Prompt Cache Hit (%)<input id="cacheHitPct" type="number" min="0" max="100" step="5" value="70" /></label>
+          <label>Days / Month<input id="daysPerMonth" type="number" min="1" max="31" value="30" /></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 id="t-out">Monthly API Cost Comparison</h2>
+        <div class="kpis">
+          <div class="kpi best">
+            <small>Lowest Monthly Cost</small>
+            <strong id="k-cheap">$0.00</strong>
+            <span id="k-cheap-name">—</span>
+          </div>
+          <div class="kpi">
+            <small>Tokens / Request</small>
+            <strong id="k-toks">0</strong>
+            <span id="k-tok-split">0 in + 0 out</span>
+          </div>
+          <div class="kpi">
+            <small>Monthly Volume</small>
+            <strong id="k-reqs">0</strong>
+            <span id="k-cache">0% system cached</span>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Model</th><th class="num">In / Out ($/1M)</th><th>Context Use</th><th class="num">$/1K Req</th><th class="num">Monthly ($)</th></tr></thead>
+            <tbody id="out-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn primary" id="btn-md">Copy Markdown Table</button>
+          <button type="button" class="btn" id="btn-json">Copy JSON</button>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      <span>MIT Open Source · <a href="https://github.com/codeaustral-oss/prompt-cost-estimator">GitHub Repository</a></span>
+      <span id="t-cta">Learn practical AI prompting, Claude, Gemini &amp; automation workflows in Portuguese &amp; Spanish at <a href="https://aulasdeia.com/">Aulas de IA</a>.</span>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { estimateTokens, estimateWorkloadCosts } from "./calc.mjs";
+    const I18N = {
+      en: {
+        title: "LLM Token Counter & API Cost Estimator",
+        sub: "Paste your system & user prompts to count tokens locally, visualize context window usage, and compare monthly API spend with prompt caching across 10 major LLMs.",
+        in: "Prompt & Traffic Inputs", out: "Monthly API Cost Comparison",
+        cta: 'Learn practical AI prompting, Claude, Gemini &amp; automation workflows in Portuguese &amp; Spanish at <a href="https://aulasdeia.com/">Aulas de IA</a>.',
+      },
+      pt: {
+        title: "Contador de Tokens e Calculadora de Custo de APIs de IA",
+        sub: "Cole seus prompts para estimar tokens no navegador, visualizar a janela de contexto e comparar o custo mensal com cache entre os 10 principais modelos de IA.",
+        in: "Prompts e Volume Mensal", out: "Comparativo de Custo Mensal (USD)",
+        cta: 'Aprenda engenharia de prompts, Claude, Gemini e IA aplicada ao trabalho em português na <a href="https://aulasdeia.com/">Aulas de IA</a>.',
+      },
+      es: {
+        title: "Contador de Tokens y Calculadora de Costos de APIs de IA",
+        sub: "Pega tus prompts para contar tokens localmente, visualizar la ventana de contexto y comparar el costo mensual con caché entre los 10 principales modelos de IA.",
+        in: "Prompts y Volumen Mensual", out: "Comparativa de Costo Mensual (USD)",
+        cta: 'Aprende prompts, Claude, Gemini e IA aplicada al trabajo en español en <a href="https://aulasdeia.com/es">Aulas de IA en Español</a>.',
+      },
+    };
+    const $ = (id) => document.getElementById(id);
+    let last = null;
+
+    function setLang(l) {
+      document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === l)));
+      const t = I18N[l];
+      $("t-title").textContent = t.title; $("t-sub").textContent = t.sub;
+      $("t-in").textContent = t.in; $("t-out").textContent = t.out;
+      $("t-cta").innerHTML = t.cta;
+    }
+
+    function render() {
+      const sysT = estimateTokens($("systemPrompt").value).tokens + Math.max(0, Number($("extraTokens").value) || 0);
+      const usrT = estimateTokens($("userPrompt").value).tokens;
+      $("sys-tok").textContent = sysT.toLocaleString();
+      $("usr-tok").textContent = usrT.toLocaleString();
+      const res = estimateWorkloadCosts({
+        systemTokens: sysT,
+        userTokens: usrT,
+        outputTokens: $("outputTokens").value,
+        requestsPerDay: $("requestsPerDay").value,
+        cacheHitPct: $("cacheHitPct").value,
+        daysPerMonth: $("daysPerMonth").value,
+      });
+      last = res;
+      const s = res.summary;
+      $("k-cheap").textContent = `$${res.cheapest.monthlyCost.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+      $("k-cheap-name").textContent = `${res.cheapest.name} (${res.cheapest.provider})`;
+      $("k-toks").textContent = s.totalTurnTokens.toLocaleString();
+      $("k-tok-split").textContent = `${s.totalInputTokens.toLocaleString()} in + ${s.outputTokens.toLocaleString()} out`;
+      $("k-reqs").textContent = `${s.monthlyRequests.toLocaleString()} req`;
+      $("k-cache").textContent = `${s.cacheHitPct}% system prompt cached`;
+
+      $("out-rows").innerHTML = res.models.map((m, idx) => {
+        const w = Math.min(100, Math.max(2, m.contextUsagePct));
+        return `<tr class="${idx === 0 ? "best" : ""}">
+          <td><strong>${m.name}</strong><br><small style="color:var(--muted)">${m.provider} · ${(m.context/1000).toFixed(0)}K ctx</small></td>
+          <td class="num">$${m.inPer1M} / $${m.outPer1M}</td>
+          <td><span class="bar-bg"><span class="bar-fg ${m.fitsContext ? "" : "over"}" style="width:${w}%"></span></span><small>${m.contextUsagePct}%</small></td>
+          <td class="num">$${(m.costPerReq * 1000).toFixed(2)}</td>
+          <td class="num"><strong>$${m.monthlyCost.toLocaleString("en-US", { minimumFractionDigits: 2 })}</strong></td>
+        </tr>`;
+      }).join("");
+    }
+
+    document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
+    ["systemPrompt","userPrompt","extraTokens","outputTokens","requestsPerDay","cacheHitPct","daysPerMonth"].forEach((id) => $(id).addEventListener("input", render));
+    $("btn-md").addEventListener("click", async () => {
+      const md = ["| Model | Provider | In/Out ($/1M) | Context Use | Monthly ($) |", "|---|---|---:|---:|---:|", ...last.models.map((m) => `| ${m.name} | ${m.provider} | $${m.inPer1M}/$${m.outPer1M} | ${m.contextUsagePct}% | $${m.monthlyCost.toFixed(2)} |`)].join("\n");
+      await navigator.clipboard.writeText(md);
+      $("btn-md").textContent = "Copied!";
+      setTimeout(() => ($("btn-md").textContent = "Copy Markdown Table"), 1400);
+    });
+    $("btn-json").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(JSON.stringify(last, null, 2));
+      $("btn-json").textContent = "Copied!";
+      setTimeout(() => ($("btn-json").textContent = "Copy JSON"), 1400);
+    });
+    render();
+  </script>
+</body>
+</html>

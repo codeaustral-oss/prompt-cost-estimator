@@ -1,0 +1,12 @@
+{
+  "name": "prompt-cost-estimator",
+  "version": "1.0.0",
+  "description": "Zero-dependency LLM token counter, context window visualizer, and multi-model API cost estimator with prompt caching (EN/PT/ES).",
+  "type": "module",
+  "main": "calc.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "homepage": "https://codeaustral-oss.github.io/prompt-cost-estimator/"
+}
