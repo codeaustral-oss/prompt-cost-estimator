@@ -1,5 +1,7 @@
 # LLM Prompt Token Counter & Multi-Model API Cost Estimator
 
+[![CI](https://github.com/codeaustral-oss/prompt-cost-estimator/actions/workflows/ci.yml/badge.svg)](https://github.com/codeaustral-oss/prompt-cost-estimator/actions/workflows/ci.yml)
+
 **Live Estimator (EN / PT / ES):** https://codeaustral-oss.github.io/prompt-cost-estimator/
 
 Zero-dependency JavaScript ES module and browser calculator to estimate BPE token counts locally, visualize context-window utilization, and compare monthly LLM API budgets (with prompt caching) across 10 leading models.
